@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Product Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      display: flex;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    aside {
+      width: 200px;
+      background-color: #1e272e;
+      height: 100vh;
+      padding: 20px;
+      color: white;
+    }
+    aside h2 {
+      margin-bottom: 20px;
+    }
+    aside nav a {
+      display: block;
+      color: #d2dae2;
+      text-decoration: none;
+      margin: 10px 0;
+    }
+    aside nav a:hover {
+      color: white;
+    }
+    main {
+      flex: 1;
+      padding: 30px;
+      background-color: #f5f6fa;
+    }
+    h1 {
+      margin-bottom: 10px;
+    }
+    .product-count {
+      font-size: 18px;
+      margin-bottom: 20px;
+      color: #2f3640;
+    }
+    .upload-area, .manual-entry {
+      margin-bottom: 20px;
+    }
+    .upload-area label, .manual-entry button {
+      background-color: #0984e3;
+      color: white;
+      padding: 10px 15px;
+      border-radius: 5px;
+      cursor: pointer;
+      border: none;
+    }
+    .upload-area input[type="file"] {
+      display: none;
+    }
+    .manual-entry input {
+      padding: 10px;
+      margin-right: 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    .clear-btn {
+      background-color: #e84118;
+      color: white;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 5px;
+      margin-bottom: 20px;
+      cursor: pointer;
+    }
+    .search-bar {
+      margin-bottom: 15px;
+    }
+    .search-bar input {
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: white;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    th, td {
+      padding: 12px;
+      border: 1px solid #dcdde1;
+      text-align: left;
+    }
+    th {
+      background-color: #f1f2f6;
+    }
+    .action-btn {
+      margin-right: 5px;
+      padding: 5px 8px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      color: white;
+    }
+    .remove-btn {
+      background-color: #d63031;
+    }
+    .edit-btn {
+      background-color: #00a8ff;
+    }
+    .save-btn {
+      background-color: #4cd137;
+    }
+  </style>
+</head>
+<body>
+
+<aside>
+  <h2>CRM Menu</h2>
+  <nav>
+    <a href="crm.html">Dashboard</a>
+    <a href="lead.html">Leads</a>
+    <a href="staff.html">Staff</a>
+    <a href="products.html">Product</a>
+  </nav>
+</aside>
+
+<main>
+  <h1>Product List</h1>
+  <div class="product-count" id="productCount">Total Products: 0</div>
+
+  <!-- CSV Import Section -->
+  <div class="upload-area">
+    <label for="csvInput">📤 Import CSV</label>
+    <input type="file" id="csvInput" accept=".csv">
+  </div>
+
+  <!-- Manual Product Entry Section -->
+  <div class="manual-entry">
+    <input type="text" id="productName" placeholder="Product Name">
+    <input type="text" id="productSKU" placeholder="SKU">
+    <input type="number" id="productPrice" placeholder="Price">
+    <input type="number" id="productStock" placeholder="Stock">
+    <button onclick="addProductManually()">Add Product</button>
+  </div>
+
+  <button onclick="clearAllProducts()" class="clear-btn">🗑️ Clear All Products</button>
+
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search product name, SKU, price, or stock...">
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>SKU</th>
+        <th>Price</th>
+        <th>Stock</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="productBody"></tbody>
+  </table>
+</main>
+
+<script>
+  const productBody = document.getElementById('productBody');
+  const searchInput = document.getElementById('searchInput');
+  const productCount = document.getElementById('productCount');
+  let productList = JSON.parse(localStorage.getItem('productData')) || [];
+
+  function saveToLocalStorage() {
+    localStorage.setItem('productData', JSON.stringify(productList));
+  }
+
+  function updateProductCount(filteredCount) {
+    productCount.textContent = `Total Products: ${filteredCount}`;
+  }
+
+  function renderTable(filter = '') {
+    productBody.innerHTML = '';
+    let count = 0;
+
+    productList.forEach((prod, i) => {
+      const values = Object.values(prod).join(' ').toLowerCase();
+      if (values.includes(filter.toLowerCase())) {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td contenteditable="false">${prod.name}</td>
+          <td contenteditable="false">${prod.sku}</td>
+          <td contenteditable="false">${prod.price}</td>
+          <td contenteditable="false">${prod.stock}</td>
+          <td>
+            <button class="action-btn edit-btn" onclick="editProduct(${i})">✏️ Edit</button>
+            <button class="action-btn remove-btn" onclick="removeProduct(${i})">🗑️ Delete</button>
+          </td>
+        `;
+        productBody.appendChild(row);
+        count++;
+      }
+    });
+
+    updateProductCount(count);
+  }
+
+  function removeProduct(index) {
+    productList.splice(index, 1);
+    saveToLocalStorage();
+    renderTable(searchInput.value);
+  }
+
+  function clearAllProducts() {
+    if (confirm("Are you sure to delete all products?")) {
+      productList = [];
+      saveToLocalStorage();
+      renderTable();
+    }
+  }
+
+  function editProduct(index) {
+    const row = productBody.rows[index];
+    const btn = row.querySelector('.edit-btn, .save-btn');
+    const isEditing = btn.classList.contains('save-btn');
+
+    if (isEditing) {
+      const inputs = row.querySelectorAll("td[contenteditable]");
+      productList[index] = {
+        name: inputs[0].textContent.trim(),
+        sku: inputs[1].textContent.trim(),
+        price: parseFloat(inputs[2].textContent.trim()),
+        stock: parseInt(inputs[3].textContent.trim()),
+      };
+      saveToLocalStorage();
+      renderTable(searchInput.value);
+    } else {
+      row.querySelectorAll("td[contenteditable]").forEach(td => td.contentEditable = "true");
+      btn.textContent = "💾 Save";
+      btn.classList.replace('edit-btn', 'save-btn');
+    }
+  }
+
+  function addProductManually() {
+    const name = document.getElementById("productName").value.trim();
+    const sku = document.getElementById("productSKU").value.trim();
+    const price = parseFloat(document.getElementById("productPrice").value.trim());
+    const stock = parseInt(document.getElementById("productStock").value.trim());
+
+    if (!name || !sku || isNaN(price) || isNaN(stock)) {
+      alert("Please fill in all product fields correctly.");
+      return;
+    }
+
+    productList.push({ name, sku, price, stock });
+    saveToLocalStorage();
+    renderTable(searchInput.value);
+
+    // Reset fields
+    document.getElementById("productName").value = '';
+    document.getElementById("productSKU").value = '';
+    document.getElementById("productPrice").value = '';
+    document.getElementById("productStock").value = '';
+  }
+
+  function parseCSV(csv) {
+    const lines = csv.split('\n').filter(l => l.trim());
+    return lines.slice(1).map(line => {
+      const [name, sku, price, stock] = line.split(',');
+      return {
+        name: name?.trim(),
+        sku: sku?.trim(),
+        price: parseFloat(price),
+        stock: parseInt(stock)
+      };
+    });
+  }
+
+  document.getElementById("csvInput").addEventListener("change", function(e) {
+    const reader = new FileReader();
+    reader.onload = function() {
+      const csvData = reader.result;
+      const imported = parseCSV(csvData);
+      productList = productList.concat(imported);
+      saveToLocalStorage();
+      renderTable(searchInput.value);
+    };
+    reader.readAsText(e.target.files[0]);
+  });
+
+  searchInput.addEventListener("input", () => renderTable(searchInput.value));
+
+  // Initial render
+  renderTable();
+</script>
+
+</body>
+</html>

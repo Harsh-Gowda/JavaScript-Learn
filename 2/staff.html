@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Staff Attendance Calendar</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; display: flex; margin: 0; }
+
+    .sidebar {
+      width: 150px;
+      background: #2c3e50;
+      color: #ecf0f1;
+      height: 100vh;
+      padding: 20px;
+      position: fixed;
+    }
+
+    .sidebar h2 { margin-bottom: 30px; }
+    .sidebar nav a {
+      display: block;
+      color: #bdc3c7;
+      text-decoration: none;
+      margin: 15px 0;
+    }
+    .sidebar nav a:hover { color: #fff; }
+
+    .main {
+      margin-left: 220px;
+      padding: 20px;
+      flex: 1;
+    }
+
+    h1 { margin-bottom: 20px; }
+
+    .add-btn {
+      background: #27ae60;
+      color: #fff;
+      padding: 10px 20px;
+      border: none;
+      margin-bottom: 20px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 30px;
+    }
+
+    th, td {
+      padding: 15px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+
+    th { background-color: #f2f2f2; }
+
+    .actions button {
+      padding: 5px 10px;
+      margin-right: 5px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .edit { background-color: #3498db; color: #fff; }
+    .delete { background-color: #e74c3c; color: #fff; }
+
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-content {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      width: 300px;
+    }
+
+    .modal-content input {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+
+    .modal-content button {
+      width: 100%;
+      padding: 10px;
+      background: #2ecc71;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    .day {
+      background: #ecf0f1;
+      padding: 10px;
+      text-align: center;
+      border-radius: 5px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .day.present { background-color: #2ecc71; color: white; }
+    .day.absent { background-color: #e74c3c; color: white; }
+    .day.half { background-color: #f39c12; color: white; }
+
+    .calendar-container {
+      margin-bottom: 50px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 20px;
+      margin: 10px 0;
+    }
+    .legend span {
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 14px;
+      color: white;
+    }
+    .present-label { background: #2ecc71; }
+    .absent-label { background: #e74c3c; }
+    .half-label { background: #f39c12; }
+  </style>
+</head>
+<body>
+
+  <div class="sidebar">
+    <h2>CRM Dashboard</h2>
+    <nav>
+      <a href="crm.html">Dashboard</a>
+      <a href="lead.html">Leads</a>
+      <a href="staff.html">Staff Details</a>
+      <a href="products.html">Products</a>
+      <a href="#">Settings</a>
+    </nav>
+  </div>
+
+  <div class="main">
+    <h1>Staff Attendance with Calendar</h1>
+    <button class="add-btn" onclick="openModal()">➕ Add Staff</button>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Position</th>
+          <th>Email</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="staffTable"></tbody>
+    </table>
+
+    <div class="calendar-container">
+      <h2>📅 Attendance Calendar <span id="calendarTitle"></span></h2>
+      <div class="legend">
+        <span class="present-label">Present</span>
+        <span class="absent-label">Absent</span>
+        <span class="half-label">Half Day</span>
+      </div>
+      <div class="calendar" id="calendar"></div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="staffModal">
+    <div class="modal-content">
+      <h3 id="modalTitle">Add Staff</h3>
+      <input type="text" id="staffName" placeholder="Full Name" />
+      <input type="text" id="staffPosition" placeholder="Position" />
+      <input type="email" id="staffEmail" placeholder="Email" />
+      <button onclick="saveStaff()">Save</button>
+    </div>
+  </div>
+
+  <script>
+    let staffList = JSON.parse(localStorage.getItem('staff')) || [];
+    let attendance = JSON.parse(localStorage.getItem('attendance')) || {};
+    let selectedStaffIndex = null;
+
+    const table = document.getElementById('staffTable');
+    const modal = document.getElementById('staffModal');
+    const nameInput = document.getElementById('staffName');
+    const positionInput = document.getElementById('staffPosition');
+    const emailInput = document.getElementById('staffEmail');
+    const modalTitle = document.getElementById('modalTitle');
+    const calendar = document.getElementById('calendar');
+    const calendarTitle = document.getElementById('calendarTitle');
+
+    function renderStaff() {
+      table.innerHTML = '';
+      staffList.forEach((member, index) => {
+        table.innerHTML += `
+          <tr>
+            <td>${member.name}</td>
+            <td>${member.position}</td>
+            <td>${member.email}</td>
+            <td class="actions">
+              <button class="edit" onclick="viewCalendar(${index})">📅 View</button>
+              <button class="delete" onclick="deleteStaff(${index})">Delete</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    function openModal(isEdit = false) {
+      modal.style.display = 'flex';
+      if (!isEdit) {
+        nameInput.value = '';
+        positionInput.value = '';
+        emailInput.value = '';
+        selectedStaffIndex = null;
+        modalTitle.textContent = 'Add Staff';
+      }
+    }
+
+    function closeModal() {
+      modal.style.display = 'none';
+    }
+
+    window.onclick = (e) => {
+      if (e.target === modal) closeModal();
+    };
+
+    function saveStaff() {
+      const member = {
+        name: nameInput.value,
+        position: positionInput.value,
+        email: emailInput.value
+      };
+      if (selectedStaffIndex !== null) {
+        staffList[selectedStaffIndex] = member;
+      } else {
+        staffList.push(member);
+      }
+      localStorage.setItem('staff', JSON.stringify(staffList));
+      renderStaff();
+      closeModal();
+    }
+
+    function deleteStaff(index) {
+      staffList.splice(index, 1);
+      localStorage.setItem('staff', JSON.stringify(staffList));
+      renderStaff();
+    }
+
+    function viewCalendar(index) {
+      selectedStaffIndex = index;
+      const member = staffList[index];
+      calendarTitle.textContent = ` - ${member.name}`;
+      generateCalendar(member.email);
+    }
+
+    function generateCalendar(email) {
+      calendar.innerHTML = '';
+      const year = new Date().getFullYear();
+      const month = new Date().getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateKey = `${year}-${month+1}-${day}`;
+        const status = (attendance[email] && attendance[email][dateKey]) || '';
+        const dayBox = document.createElement('div');
+        dayBox.className = `day ${status.toLowerCase()}`;
+        dayBox.textContent = day;
+
+        dayBox.onclick = () => {
+          const newStatus = prompt("Enter status: Present, Absent, Half", status || "Present");
+          if (!attendance[email]) attendance[email] = {};
+          if (['Present', 'Absent', 'Half'].includes(newStatus)) {
+            attendance[email][dateKey] = newStatus;
+            localStorage.setItem('attendance', JSON.stringify(attendance));
+            generateCalendar(email);
+          }
+        };
+
+        calendar.appendChild(dayBox);
+      }
+    }
+
+    renderStaff();
+  </script>
+
+</body>
+</html>
